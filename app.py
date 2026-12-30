@@ -28,8 +28,8 @@ app.add_middleware(
 
 client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
 
-MODEL = "claude-haiku-4-5-20251001"
-MAX_TOKENS = 1024
+MODEL = "claude-haiku-5-5"
+MAX_TOKENS = 1400
 MAX_MESSAGES = 20  # prevent context bloat
 
 
@@ -88,11 +88,14 @@ async def chat(req: ChatRequest):
                     }
                 ],
                 messages=msgs,
+                thinking={"type": "disabled"},
             ) as stream:
                 for text in stream.text_stream:
                     clean_text = _clean_stream_text(text)
                     if clean_text:
                         yield f"data: {json.dumps({'text': clean_text})}\n\n"
+                if stream.get_final_message().stop_reason == "refusal":
+                    yield f"data: {json.dumps({'error': 'I can only help with questions about this portfolio.'})}\n\n"
             yield "data: [DONE]\n\n"
         except anthropic.APIError as e:
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
